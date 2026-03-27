@@ -12,10 +12,10 @@ canvas{display:block}
   bottom:20px;
   left:0;
   width:100%;
-  display:flex;
+  display:flex !important; /* force show */
   justify-content:space-between;
   pointer-events:none;
-  z-index:10;
+  z-index:9999; /* fix overlay issue */
   padding:0 15px;
   box-sizing:border-box
 }
@@ -46,25 +46,6 @@ canvas{display:block}
   background:rgba(255,255,255,0.3);
   box-shadow:0 0 18px rgba(100,200,255,0.5)
 }
-.touch-btn svg{
-  width:28px;
-  height:28px;
-  stroke:white;
-  stroke-width:2.5;
-  fill:none
-}
-.touch-right-zone{
-  flex-direction:column;
-  align-items:flex-end
-}
-.touch-up-down{
-  display:flex;
-  flex-direction:column;
-  gap:10px
-}
-@media(min-width:900px){
-  #touch-controls{display:none}
-}
 </style>
 </head>
 
@@ -74,19 +55,13 @@ canvas{display:block}
 <!-- 📱 TOUCH UI -->
 <div id="touch-controls">
   <div class="touch-zone">
-    <button class="touch-btn" data-key="ArrowLeft">
-      ←
-    </button>
-    <button class="touch-btn" data-key="ArrowRight">
-      →
-    </button>
+    <button class="touch-btn" data-key="ArrowLeft">←</button>
+    <button class="touch-btn" data-key="ArrowRight">→</button>
   </div>
 
-  <div class="touch-zone touch-right-zone">
-    <div class="touch-up-down">
-      <button class="touch-btn" data-key="ArrowUp">↑</button>
-      <button class="touch-btn" data-key="ArrowDown">↓</button>
-    </div>
+  <div class="touch-zone">
+    <button class="touch-btn" data-key="ArrowUp">↑</button>
+    <button class="touch-btn" data-key="ArrowDown">↓</button>
   </div>
 </div>
 
@@ -98,36 +73,36 @@ const keys={};
 document.addEventListener('keydown',e=>keys[e.key]=true);
 document.addEventListener('keyup',e=>keys[e.key]=false);
 
-// 📱 TOUCH LOGIC
+// 📱 TOUCH LOGIC (FIXED)
 (function(){
   const btns=document.querySelectorAll('.touch-btn');
 
-  function on(e,press){
+  function press(e){
     e.preventDefault();
     const k=e.currentTarget.dataset.key;
-    keys[k]=press;
-    e.currentTarget.classList.toggle('active',press);
+    keys[k]=true;
+    e.currentTarget.classList.add('active');
+  }
+
+  function release(e){
+    e.preventDefault();
+    const k=e.currentTarget.dataset.key;
+    keys[k]=false;
+    e.currentTarget.classList.remove('active');
   }
 
   btns.forEach(b=>{
-    b.addEventListener('touchstart',e=>on(e,true),{passive:false});
-    b.addEventListener('touchend',e=>on(e,false),{passive:false});
-    b.addEventListener('mousedown',e=>on(e,true));
-    b.addEventListener('mouseup',e=>on(e,false));
-    b.addEventListener('mouseleave',e=>on(e,false));
+    b.addEventListener('touchstart',press,{passive:false});
+    b.addEventListener('touchend',release,{passive:false});
+    b.addEventListener('touchcancel',release,{passive:false});
+    b.addEventListener('mousedown',press);
+    b.addEventListener('mouseup',release);
+    b.addEventListener('mouseleave',release);
   });
 })();
 
-// TRACK
-const track=[],trackLen=200,trackW=220;
-for(let i=0;i<trackLen;i++){
-  let a=i/trackLen*Math.PI*2;
-  let r=800+Math.sin(a*3)*250+Math.cos(a*2)*180;
-  track.push({x:c.width/2+Math.cos(a)*r,y:c.height/2+Math.sin(a)*r});
-}
-
 // PLAYER
-const player={x:track[0].x,y:track[0].y,ang:0,speed:0,drift:0};
+const player={x:300,y:300,ang:0,speed:0,drift:0};
 
 function update(){
   let accel=0,turn=0;
@@ -148,7 +123,7 @@ function update(){
   player.y+=Math.sin(player.ang)*player.speed;
 }
 
-// 🚗 STYLISH CAR
+// 🚗 CAR
 function drawPlayerCar(x,y,ang,w,h){
   ctx.save();
   ctx.translate(x,y);
@@ -172,6 +147,7 @@ function render(){
   drawPlayerCar(player.x,player.y,player.ang,24,42);
 
   ctx.fillStyle='white';
+  ctx.font='20px monospace';
   ctx.fillText("Speed: "+Math.round(player.speed*20),20,40);
 }
 
