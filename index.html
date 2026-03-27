@@ -3,82 +3,132 @@
 <head>
 <title>Racing Game</title>
 <style>
-body{margin:0;overflow:hidden;background:#000}canvas{display:block}
+body{margin:0;overflow:hidden;background:#000}
+canvas{display:block}
+
+/* 📱 TOUCH CONTROLS */
+#touch-controls{
+  position:fixed;
+  bottom:20px;
+  left:0;
+  width:100%;
+  display:flex;
+  justify-content:space-between;
+  pointer-events:none;
+  z-index:10;
+  padding:0 15px;
+  box-sizing:border-box
+}
+.touch-zone{
+  display:flex;
+  gap:10px;
+  pointer-events:auto;
+  align-items:flex-end
+}
+.touch-btn{
+  width:62px;
+  height:62px;
+  border-radius:50%;
+  border:2px solid rgba(255,255,255,0.35);
+  background:rgba(255,255,255,0.12);
+  backdrop-filter:blur(4px);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:white;
+  font-size:26px;
+  user-select:none;
+  touch-action:manipulation;
+  transition:0.1s;
+  box-shadow:0 0 8px rgba(0,0,0,0.3)
+}
+.touch-btn.active{
+  background:rgba(255,255,255,0.3);
+  box-shadow:0 0 18px rgba(100,200,255,0.5)
+}
+.touch-btn svg{
+  width:28px;
+  height:28px;
+  stroke:white;
+  stroke-width:2.5;
+  fill:none
+}
+.touch-right-zone{
+  flex-direction:column;
+  align-items:flex-end
+}
+.touch-up-down{
+  display:flex;
+  flex-direction:column;
+  gap:10px
+}
+@media(min-width:900px){
+  #touch-controls{display:none}
+}
 </style>
 </head>
+
 <body>
 <canvas id="c"></canvas>
+
+<!-- 📱 TOUCH UI -->
+<div id="touch-controls">
+  <div class="touch-zone">
+    <button class="touch-btn" data-key="ArrowLeft">
+      ←
+    </button>
+    <button class="touch-btn" data-key="ArrowRight">
+      →
+    </button>
+  </div>
+
+  <div class="touch-zone touch-right-zone">
+    <div class="touch-up-down">
+      <button class="touch-btn" data-key="ArrowUp">↑</button>
+      <button class="touch-btn" data-key="ArrowDown">↓</button>
+    </div>
+  </div>
+</div>
+
 <script>
 const c=document.getElementById('c'),ctx=c.getContext('2d');
-c.width=window.innerWidth;c.height=window.innerHeight;
+c.width=innerWidth;c.height=innerHeight;
 
 const keys={};
 document.addEventListener('keydown',e=>keys[e.key]=true);
 document.addEventListener('keyup',e=>keys[e.key]=false);
 
+// 📱 TOUCH LOGIC
+(function(){
+  const btns=document.querySelectorAll('.touch-btn');
+
+  function on(e,press){
+    e.preventDefault();
+    const k=e.currentTarget.dataset.key;
+    keys[k]=press;
+    e.currentTarget.classList.toggle('active',press);
+  }
+
+  btns.forEach(b=>{
+    b.addEventListener('touchstart',e=>on(e,true),{passive:false});
+    b.addEventListener('touchend',e=>on(e,false),{passive:false});
+    b.addEventListener('mousedown',e=>on(e,true));
+    b.addEventListener('mouseup',e=>on(e,false));
+    b.addEventListener('mouseleave',e=>on(e,false));
+  });
+})();
+
 // TRACK
 const track=[],trackLen=200,trackW=220;
 for(let i=0;i<trackLen;i++){
   let a=i/trackLen*Math.PI*2;
-  let r=800+Math.sin(a*3)*250+Math.cos(a*2)*180+Math.sin(a*5)*100;
+  let r=800+Math.sin(a*3)*250+Math.cos(a*2)*180;
   track.push({x:c.width/2+Math.cos(a)*r,y:c.height/2+Math.sin(a)*r});
-}
-
-// TRACK POSITION
-function getTrackPos(dist){
-  let total=0,segs=[];
-  for(let i=0;i<track.length;i++){
-    let n=(i+1)%track.length;
-    let dx=track[n].x-track[i].x,dy=track[n].y-track[i].y;
-    let l=Math.sqrt(dx*dx+dy*dy);
-    segs.push({i,l,dx,dy});total+=l;
-  }
-  dist=((dist%total)+total)%total;
-  let d=0;
-  for(let s of segs){
-    if(d+s.l>=dist){
-      let t=(dist-d)/s.l;
-      let x=track[s.i].x+s.dx*t,y=track[s.i].y+s.dy*t;
-      let ang=Math.atan2(s.dy,s.dx);
-      return{x,y,ang};
-    }
-    d+=s.l;
-  }
-  return{x:track[0].x,y:track[0].y,ang:0};
 }
 
 // PLAYER
 const player={x:track[0].x,y:track[0].y,ang:0,speed:0,drift:0};
-let p0=getTrackPos(0),p1=getTrackPos(5);
-player.ang=Math.atan2(p1.y-p0.y,p1.x-p0.x);
 
-// AI CARS
-const ai=[];
-for(let i=0;i<3;i++){
-  let d=1000*i;
-  let p=getTrackPos(d);
-  ai.push({dist:d,speed:2+Math.random()*2,offset:(Math.random()-0.5)*80,x:p.x,y:p.y,ang:p.ang});
-}
-
-// CAMERA
-let camX=player.x,camY=player.y;
-
-// DISTANCE FROM TRACK
-function closestDist(px,py){
-  let min=Infinity;
-  for(let i=0;i<track.length;i++){
-    let n=(i+1)%track.length;
-    let ax=track[i].x,ay=track[i].y,bx=track[n].x,by=track[n].y;
-    let dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;
-    let t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/l2));
-    let cx=ax+t*dx,cy=ay+t*dy;
-    let d=Math.sqrt((px-cx)**2+(py-cy)**2);
-    if(d<min)min=d;
-  }
-  return min;
-}
-
-// UPDATE
 function update(){
   let accel=0,turn=0;
   if(keys['ArrowUp'])accel=0.15;
@@ -86,11 +136,8 @@ function update(){
   if(keys['ArrowLeft'])turn=-1;
   if(keys['ArrowRight'])turn=1;
 
-  let offRoad=closestDist(player.x,player.y)>trackW/2;
-  let friction=offRoad?0.97:0.99;
-
   player.speed+=accel;
-  player.speed*=friction;
+  player.speed*=0.99;
   player.speed=Math.max(-3,Math.min(player.speed,8));
 
   let turnRate=turn*0.04*(Math.abs(player.speed)/4);
@@ -99,127 +146,41 @@ function update(){
 
   player.x+=Math.cos(player.ang)*player.speed;
   player.y+=Math.sin(player.ang)*player.speed;
-
-  for(let a of ai){
-    a.dist+=a.speed;
-    let p=getTrackPos(a.dist);
-    a.x=p.x;a.y=p.y;a.ang=p.ang;
-  }
-
-  camX+=(player.x-camX)*0.08;
-  camY+=(player.y-camY)*0.08;
 }
 
-// SIMPLE AI CAR
-function drawCar(x,y,ang,color,w,h){
-  ctx.save();ctx.translate(x,y);ctx.rotate(ang);
-  ctx.fillStyle=color;
-  ctx.fillRect(-h/2,-w/2,h,w);
-  ctx.restore();
-}
-
-// 🔥 STYLISH PLAYER CAR
+// 🚗 STYLISH CAR
 function drawPlayerCar(x,y,ang,w,h){
   ctx.save();
   ctx.translate(x,y);
   ctx.rotate(ang);
 
-  // Shadow
-  ctx.globalAlpha=0.3;
-  ctx.fillStyle='#000';
+  ctx.fillStyle='#0cf';
   ctx.beginPath();
-  ctx.ellipse(3,3,h/2+4,w/2+3,0,0,Math.PI*2);
-  ctx.fill();
-  ctx.globalAlpha=1;
-
-  // Body gradient
-  const g=ctx.createLinearGradient(-h/2,0,h/2,0);
-  g.addColorStop(0,'#0077aa');
-  g.addColorStop(0.5,'#5ef0ff');
-  g.addColorStop(1,'#005f88');
-  ctx.fillStyle=g;
-  ctx.beginPath();
-  ctx.roundRect(-h/2+4,-w/2+2,h-8,w-4,10);
+  ctx.roundRect(-h/2,-w/2,h,w,10);
   ctx.fill();
 
-  // Glass
-  ctx.fillStyle='rgba(40,60,80,0.7)';
-  ctx.fillRect(h/4,-w/3,h/5,w/1.5);
-
-  // Wheels
-  ctx.fillStyle='#111';
-  ctx.fillRect(-h/3,-w/2,10,6);
-  ctx.fillRect(-h/3,w/2-6,10,6);
-  ctx.fillRect(h/4,-w/2,10,6);
-  ctx.fillRect(h/4,w/2-6,10,6);
-
-  // Headlights
-  ctx.fillStyle='#fff';
-  ctx.beginPath();
-  ctx.arc(h/2-4,-w/4,3,0,Math.PI*2);
-  ctx.arc(h/2-4,w/4,3,0,Math.PI*2);
-  ctx.fill();
-
-  // Tail lights
-  ctx.fillStyle='red';
-  ctx.beginPath();
-  ctx.arc(-h/2+4,-w/4,3,0,Math.PI*2);
-  ctx.arc(-h/2+4,w/4,3,0,Math.PI*2);
-  ctx.fill();
+  ctx.fillStyle='white';
+  ctx.fillRect(h/3,-w/3,10,w/1.5);
 
   ctx.restore();
 }
 
-// RENDER
 function render(){
   ctx.fillStyle='#4a8c3f';
   ctx.fillRect(0,0,c.width,c.height);
 
-  ctx.save();
-  ctx.translate(c.width/2-camX,c.height/2-camY);
-
-  // ROAD
-  ctx.strokeStyle='#555';
-  ctx.lineWidth=trackW;
-  ctx.beginPath();
-  ctx.moveTo(track[0].x,track[0].y);
-  for(let i=1;i<=track.length;i++){
-    let p=track[i%track.length];
-    ctx.lineTo(p.x,p.y);
-  }
-  ctx.stroke();
-
-  // AI
-  let colors=['#e22','#22e','#e90'];
-  for(let i=0;i<ai.length;i++){
-    drawCar(ai[i].x,ai[i].y,ai[i].ang,colors[i],22,36);
-  }
-
-  // PLAYER
   drawPlayerCar(player.x,player.y,player.ang,24,42);
 
-  ctx.restore();
-
-  // SPEED UI
-  ctx.fillStyle='rgba(0,0,0,0.6)';
-  ctx.fillRect(10,10,180,50);
-  ctx.fillStyle='#0f0';
-  ctx.font='bold 28px monospace';
-  ctx.fillText(Math.round(Math.abs(player.speed*20))+' km/h',20,45);
+  ctx.fillStyle='white';
+  ctx.fillText("Speed: "+Math.round(player.speed*20),20,40);
 }
 
-// LOOP
 function loop(){
   update();
   render();
   requestAnimationFrame(loop);
 }
 loop();
-
-window.addEventListener('resize',()=>{
-  c.width=innerWidth;
-  c.height=innerHeight;
-});
 </script>
 </body>
 </html>
